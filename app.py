@@ -1,4 +1,3 @@
-from pathlib import Path
 import io
 import sqlite3
 import numpy as np
@@ -9,9 +8,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import streamlit as st
 
-BASE_DIR = Path(__file__).resolve().parent
-CSV_FILE = BASE_DIR / "StudentPerformanceFactors - StudentPerformanceFactors (1).csv"
-DB_FILE = BASE_DIR / "student_performance.db"
+CSV_FILE = "StudentPerformanceFactors - StudentPerformanceFactors (1).csv"
+DB_FILE = "student_performance.db"
 
 st.set_page_config(
     page_title="Student Performance Analytics and Management System",
@@ -22,6 +20,15 @@ st.set_page_config(
 @st.cache_data
 def load_raw_data():
     return pd.read_csv(CSV_FILE)
+
+
+def categorize_performance(exam_score: float) -> str:
+    if exam_score >= 80:
+        return "Excellent"
+    elif exam_score >= 60:
+        return "Good"
+    else:
+        return "Needs Improvement"
 
 
 def clean_and_enrich_data(raw_df: pd.DataFrame) -> pd.DataFrame:
@@ -38,26 +45,14 @@ def clean_and_enrich_data(raw_df: pd.DataFrame) -> pd.DataFrame:
         np.where(df["Hours_Studied"] > 0, df["Exam_Score"] / df["Hours_Studied"], 0.0),
         2,
     )
-
-    conditions = [
-        df["Exam_Score"] >= 80,
-        (df["Exam_Score"] >= 60) & (df["Exam_Score"] <= 79),
-        df["Exam_Score"] < 60,
-    ]
-    choices = ["Excellent", "Good", "Needs Improvement"]
-    df["Performance_Category"] = np.select(conditions, choices, default="Needs Improvement")
+    df["Performance_Category"] = df["Exam_Score"].apply(categorize_performance)
 
     return df
 
 
 def compute_efficiency_and_category(hours_studied: float, exam_score: float):
     efficiency = round(exam_score / hours_studied, 2) if hours_studied > 0 else 0.0
-    if exam_score >= 80:
-        category = "Excellent"
-    elif exam_score >= 60:
-        category = "Good"
-    else:
-        category = "Needs Improvement"
+    category = categorize_performance(exam_score)
     return efficiency, category
 
 
@@ -491,12 +486,6 @@ elif module == "2. Data Exploration & Visualization":
 
 else:
     st.header("Module 3: SQLite Database Management (CRUD)")
-
-    with st.sidebar:
-        st.markdown("---")
-        if st.button("Reset Database from CSV"):
-            init_db(df, force_reset=True)
-            st.success("Database reset and reloaded from CSV.")
 
     tab_read, tab_create, tab_update, tab_delete = st.tabs(
         ["Read & Search", "Create Student", "Update Student", "Delete Student"]
