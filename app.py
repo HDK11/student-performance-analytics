@@ -19,20 +19,14 @@ st.set_page_config(
 )
 
 
-# ---------------------------------------------------------------------------
-# Data Loading & Preprocessing Helpers (Module 1)
-# ---------------------------------------------------------------------------
 @st.cache_data
 def load_raw_data():
-    """Load the raw dataset from the provided CSV file."""
     return pd.read_csv(CSV_FILE)
 
 
 def clean_and_enrich_data(raw_df: pd.DataFrame) -> pd.DataFrame:
-    """Handle missing values and create Study_Efficiently & Performance_Category."""
     df = raw_df.copy()
 
-    # Fill missing values: mode for text/categorical columns, median for numeric
     for col in df.columns:
         if df[col].isnull().any():
             if pd.api.types.is_numeric_dtype(df[col]):
@@ -57,7 +51,6 @@ def clean_and_enrich_data(raw_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_efficiency_and_category(hours_studied: float, exam_score: float):
-    """Compute Study_Efficiently and Performance_Category for a single record."""
     efficiency = round(exam_score / hours_studied, 2) if hours_studied > 0 else 0.0
     if exam_score >= 80:
         category = "Excellent"
@@ -68,16 +61,11 @@ def compute_efficiency_and_category(hours_studied: float, exam_score: float):
     return efficiency, category
 
 
-# ---------------------------------------------------------------------------
-# SQLite Database Helpers (Module 3)
-# ---------------------------------------------------------------------------
 def get_connection():
-    """Create and return a connection to the SQLite database."""
     return sqlite3.connect(DB_FILE)
 
 
 def init_db(df: pd.DataFrame, force_reset: bool = False):
-    """Create the student table and populate it from the CSV if empty."""
     conn = get_connection()
     cur = conn.cursor()
 
@@ -143,7 +131,6 @@ def init_db(df: pd.DataFrame, force_reset: bool = False):
             "Study_Efficiently",
             "Performance_Category",
         ]
-        # Insert CSV rows with Age=None (Age is not present in the original CSV)
         records = [
             (
                 row[0],
@@ -193,7 +180,6 @@ def init_db(df: pd.DataFrame, force_reset: bool = False):
 
 
 def fetch_all_students() -> pd.DataFrame:
-    """Read all student records from SQLite."""
     conn = get_connection()
     df = pd.read_sql_query("SELECT * FROM student ORDER BY Student_ID DESC", conn)
     conn.close()
@@ -201,7 +187,6 @@ def fetch_all_students() -> pd.DataFrame:
 
 
 def fetch_student_by_id(student_id: int) -> pd.DataFrame:
-    """Search for a student record by Student_ID using a parameterized query."""
     conn = get_connection()
     df = pd.read_sql_query(
         "SELECT * FROM student WHERE Student_ID = ?",
@@ -222,7 +207,6 @@ def insert_student(
     access_to_resources: str,
     motivation_level: str,
 ) -> int:
-    """Insert a new student record using a parameterized query and return Student_ID."""
     efficiency, category = compute_efficiency_and_category(hours_studied, exam_score)
     conn = get_connection()
     cur = conn.cursor()
@@ -264,7 +248,6 @@ def update_student(
     access_to_resources: str,
     motivation_level: str,
 ) -> int:
-    """Update an existing student record by Student_ID using a parameterized query."""
     efficiency, category = compute_efficiency_and_category(hours_studied, exam_score)
     conn = get_connection()
     cur = conn.cursor()
@@ -304,7 +287,6 @@ def update_student(
 
 
 def delete_student(student_id: int) -> int:
-    """Delete a student record by Student_ID using a parameterized query."""
     conn = get_connection()
     cur = conn.cursor()
     cur.execute("DELETE FROM student WHERE Student_ID = ?", (student_id,))
@@ -314,9 +296,6 @@ def delete_student(student_id: int) -> int:
     return affected
 
 
-# ---------------------------------------------------------------------------
-# App Setup
-# ---------------------------------------------------------------------------
 raw_df = load_raw_data()
 df = clean_and_enrich_data(raw_df)
 init_db(df)
@@ -332,9 +311,6 @@ module = st.sidebar.radio(
     ],
 )
 
-# ===========================================================================
-# MODULE 1: NumPy and Pandas
-# ===========================================================================
 if module == "1. NumPy & Pandas Analysis":
     st.header("Module 1: NumPy and Pandas Analysis")
 
@@ -398,9 +374,6 @@ if module == "1. NumPy & Pandas Analysis":
     st.dataframe(category_counts, width="stretch", hide_index=True)
 
 
-# ===========================================================================
-# MODULE 2: Data Exploration and Visualization
-# ===========================================================================
 elif module == "2. Data Exploration & Visualization":
     st.header("Module 2: Data Exploration and Visualization")
 
@@ -445,7 +418,6 @@ elif module == "2. Data Exploration & Visualization":
         st.subheader("Visualizations")
         c1, c2 = st.columns(2)
 
-        # 1. Bar chart: Average exam score based on gender
         with c1:
             fig1, ax1 = plt.subplots(figsize=(6, 4))
             gender_avg = filtered_df.groupby("Gender")["Exam_Score"].mean()
@@ -460,7 +432,6 @@ elif module == "2. Data Exploration & Visualization":
             st.pyplot(fig1)
             plt.close(fig1)
 
-        # 2. Pie chart: Distribution across performance categories
         with c2:
             fig2, ax2 = plt.subplots(figsize=(6, 4))
             cat_counts = filtered_df["Performance_Category"].value_counts()
@@ -476,7 +447,6 @@ elif module == "2. Data Exploration & Visualization":
 
         c3, c4 = st.columns(2)
 
-        # 3. Histogram: Distribution of examination scores
         with c3:
             fig3, ax3 = plt.subplots(figsize=(6, 4))
             ax3.hist(filtered_df["Exam_Score"], bins=20, color="#54A24B", edgecolor="black")
@@ -486,7 +456,6 @@ elif module == "2. Data Exploration & Visualization":
             st.pyplot(fig3)
             plt.close(fig3)
 
-        # 4. Scatter plot: Hours studied vs Exam score
         with c4:
             fig4, ax4 = plt.subplots(figsize=(6, 4))
             ax4.scatter(
@@ -520,9 +489,6 @@ elif module == "2. Data Exploration & Visualization":
         )
 
 
-# ===========================================================================
-# MODULE 3: Database Programming and GUI (SQLite)
-# ===========================================================================
 else:
     st.header("Module 3: SQLite Database Management (CRUD)")
 
@@ -536,7 +502,6 @@ else:
         ["Read & Search", "Create Student", "Update Student", "Delete Student"]
     )
 
-    # --- READ & SEARCH ---
     with tab_read:
         st.subheader("Search Student by Student ID")
         search_col1, search_col2 = st.columns([2, 1])
@@ -559,7 +524,6 @@ else:
         records_count_placeholder = st.empty()
         records_table_placeholder = st.empty()
 
-    # --- CREATE ---
     with tab_create:
         st.subheader("Add New Student Record")
         with st.form("create_student_form"):
@@ -591,7 +555,6 @@ else:
             st.success(f"Student added successfully with Student_ID = {new_id}!")
             st.dataframe(fetch_student_by_id(new_id), width="stretch", hide_index=True)
 
-    # --- UPDATE ---
     with tab_update:
         st.subheader("Update Student Record by Student ID")
         upd_id = st.number_input("Student ID to Update", min_value=1, step=1, key="upd_id")
@@ -703,7 +666,6 @@ else:
                 st.success(f"Student_ID = {int(upd_id)} updated successfully!")
                 st.dataframe(fetch_student_by_id(int(upd_id)), width="stretch", hide_index=True)
 
-    # --- DELETE ---
     with tab_delete:
         st.subheader("Delete Student Record by Student ID")
         del_id = st.number_input("Student ID to Delete", min_value=1, step=1, key="del_id")
@@ -723,7 +685,6 @@ else:
                 else:
                     st.error("Deletion failed. Record not found.")
 
-    # Populate Read & Search table after any Create/Update/Delete in the same rerun
     db_df = fetch_all_students()
     records_count_placeholder.write(f"**Total Records in Database:** {len(db_df)}")
     records_table_placeholder.dataframe(db_df, width="stretch", hide_index=True)
